@@ -23,26 +23,31 @@ env_path = Path(__file__).resolve().parent / ".env"
 
 load_dotenv(dotenv_path=env_path, override=True)
 
-api_key = os.getenv("GOOGLE_API_KEY")
+# Local .env OR Streamlit Cloud Secrets
+api_key = st.secrets.get("GOOGLE_API_KEY", None)
 
 if not api_key:
-    st.error("GOOGLE_API_KEY not found. Check your .env file.")
+    api_key = os.getenv("GOOGLE_API_KEY")
+
+if not api_key:
+    st.error("GOOGLE_API_KEY not found. Please check your API key.")
     st.stop()
 
 api_key = api_key.strip()
 
+# Remove accidental Bearer prefix
+if api_key.lower().startswith("bearer "):
+    api_key = api_key[7:].strip()
+
+# Set environment variable
+os.environ["GOOGLE_API_KEY"] = api_key
 
 # ==========================================
-# 2. STREAMLIT CONFIGURATION
+# 3. APP TITLE
 # ==========================================
-
-st.set_page_config(
-    page_title="EduSupport AI",
-    page_icon="🎓",
-    layout="wide"
-)
 
 st.title("🎓 EduSupport AI")
+
 st.subheader("AI-Powered Customer Support Chatbot")
 
 st.write(
@@ -50,28 +55,32 @@ st.write(
     "courses, enrollment, payments, and technical issues."
 )
 
-
 # ==========================================
-# 3. INITIALIZE GEMINI CHAT MODEL
-# ==========================================
-
-model = ChatGoogleGenerativeAI(
-    model="gemini-3.5-flash-lite",
-    google_api_key=api_key,
-    temperature=0,
-    max_retries=2
-)
-
-
-# ==========================================
-# 4. INITIALIZE GEMINI EMBEDDING MODEL
+# 4. INITIALIZE GEMINI CHAT MODEL
 # ==========================================
 
-embedding = GoogleGenerativeAIEmbeddings(
-    model="models/gemini-embedding-001",
-    google_api_key=api_key
-)
+try:
 
+    model = ChatGoogleGenerativeAI(
+        model="gemini-3.5-flash-lite",
+        google_api_key=api_key,
+        temperature=0,
+        max_retries=2
+    )
+
+    # ==========================================
+    # 5. INITIALIZE GEMINI EMBEDDING MODEL
+    # ==========================================
+
+    embedding = GoogleGenerativeAIEmbeddings(
+        model="models/gemini-embedding-001",
+        google_api_key=api_key
+    )
+
+except Exception as e:
+
+    st.error(f"Error initializing AI system: {e}")
+    st.stop()
 
 # ==========================================
 # 5. CUSTOMER SUPPORT KNOWLEDGE BASE
